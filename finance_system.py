@@ -8,7 +8,6 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 
-
 DATA_DIR = Path(__file__).parent / "data"
 USERS_FILE = DATA_DIR / "users.txt"
 TRANSACTIONS_FILE = DATA_DIR / "transactions.txt"
@@ -42,16 +41,45 @@ class FinanceSystem:
 
         schemas = {
             USERS_FILE.name: {
-                "required": ("user_id", "full_name", "username", "email", "phone",
-                             "password_hash", "created_at"),
-                "strings": ("user_id", "full_name", "username", "email", "phone",
-                            "password_hash", "created_at"),
+                "required": (
+                    "user_id",
+                    "full_name",
+                    "username",
+                    "email",
+                    "phone",
+                    "password_hash",
+                    "created_at",
+                ),
+                "strings": (
+                    "user_id",
+                    "full_name",
+                    "username",
+                    "email",
+                    "phone",
+                    "password_hash",
+                    "created_at",
+                ),
             },
             TRANSACTIONS_FILE.name: {
-                "required": ("transaction_id", "user_id", "type", "amount", "category",
-                             "description", "date", "time"),
-                "strings": ("transaction_id", "user_id", "type", "category",
-                            "description", "date", "time"),
+                "required": (
+                    "transaction_id",
+                    "user_id",
+                    "type",
+                    "amount",
+                    "category",
+                    "description",
+                    "date",
+                    "time",
+                ),
+                "strings": (
+                    "transaction_id",
+                    "user_id",
+                    "type",
+                    "category",
+                    "description",
+                    "date",
+                    "time",
+                ),
             },
             BUDGETS_FILE.name: {
                 "required": ("user_id", "month", "amount"),
@@ -68,34 +96,59 @@ class FinanceSystem:
                 raise DataFileError(f"{label} must be a JSON object.")
             missing = [field for field in schema["required"] if field not in record]
             if missing:
-                raise DataFileError(f"{label} is missing required field(s): {', '.join(missing)}.")
+                raise DataFileError(
+                    f"{label} is missing required field(s): {', '.join(missing)}."
+                )
             for field in schema["strings"]:
                 if not isinstance(record[field], str) or not record[field].strip():
-                    raise DataFileError(f"{label}: '{field}' must be a non-empty string.")
+                    raise DataFileError(
+                        f"{label}: '{field}' must be a non-empty string."
+                    )
 
             if path.name == USERS_FILE.name:
                 if not re.fullmatch(r"[0-9a-fA-F]{64}", record["password_hash"]):
-                    raise DataFileError(f"{label}: password_hash must be a SHA-256 hash.")
+                    raise DataFileError(
+                        f"{label}: password_hash must be a SHA-256 hash."
+                    )
             elif path.name == TRANSACTIONS_FILE.name:
                 amount = record["amount"]
-                if (isinstance(amount, bool) or not isinstance(amount, (int, float))
-                        or not math.isfinite(amount) or round(amount, 2) <= 0):
-                    raise DataFileError(f"{label}: amount must be a finite positive value of at least Rs. 0.01.")
+                if (
+                    isinstance(amount, bool)
+                    or not isinstance(amount, (int, float))
+                    or not math.isfinite(amount)
+                    or round(amount, 2) <= 0
+                ):
+                    raise DataFileError(
+                        f"{label}: amount must be a finite positive value of at least Rs. 0.01."
+                    )
                 if record["type"] not in ("income", "expense"):
                     raise DataFileError(f"{label}: type must be 'income' or 'expense'.")
                 try:
-                    if datetime.strptime(record["date"], "%Y-%m-%d").strftime("%Y-%m-%d") != record["date"]:
+                    if (
+                        datetime.strptime(record["date"], "%Y-%m-%d").strftime(
+                            "%Y-%m-%d"
+                        )
+                        != record["date"]
+                    ):
                         raise ValueError
                     datetime.strptime(record["time"], "%H:%M:%S")
                 except ValueError:
-                    raise DataFileError(f"{label}: date/time must use YYYY-MM-DD and HH:MM:SS.")
+                    raise DataFileError(
+                        f"{label}: date/time must use YYYY-MM-DD and HH:MM:SS."
+                    )
             elif path.name == BUDGETS_FILE.name:
                 if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", record["month"]):
                     raise DataFileError(f"{label}: month must use YYYY-MM.")
                 amount = record["amount"]
-                if (isinstance(amount, bool) or not isinstance(amount, (int, float))
-                        or not math.isfinite(amount) or round(amount, 2) <= 0):
-                    raise DataFileError(f"{label}: amount must be a finite positive value of at least Rs. 0.01.")
+                if (
+                    isinstance(amount, bool)
+                    or not isinstance(amount, (int, float))
+                    or not math.isfinite(amount)
+                    or round(amount, 2) <= 0
+                ):
+                    raise DataFileError(
+                        f"{label}: amount must be a finite positive value of at least Rs. 0.01."
+                    )
         return data
 
     @classmethod
@@ -106,8 +159,8 @@ class FinanceSystem:
             return cls._validate_records(path, data)
         except (json.JSONDecodeError, OSError, UnicodeError, DataFileError) as error:
             message = (
-                f"DATA RECOVERY REQUIRED: {path.name} could not be safely read "
-                f"({error}). No changes were made. Restore a valid backup or repair "
+                f"DATA RECOVERY REQUIRED: {path.name} could not be safely read"
+                f"({error}). No changes were made. Restore a valid backup or repair"
                 f"the file, then restart the application."
             )
             print(message)
@@ -115,13 +168,18 @@ class FinanceSystem:
 
     @staticmethod
     def _write_data(path, data):
-        """Atomically replace a data file only after a complete successful write."""
+        """Atomically replace a data file only after a complete successful
+        write."""
         temporary_path = None
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             with tempfile.NamedTemporaryFile(
-                mode="w", encoding="utf-8", dir=path.parent,
-                prefix=f".{path.name}.", suffix=".tmp", delete=False
+                mode="w",
+                encoding="utf-8",
+                dir=path.parent,
+                prefix=f".{path.name}.",
+                suffix=".tmp",
+                delete=False,
             ) as file:
                 temporary_path = Path(file.name)
                 json.dump(data, file, indent=4, allow_nan=False)
@@ -129,8 +187,10 @@ class FinanceSystem:
                 os.fsync(file.fileno())
             os.replace(temporary_path, path)
         except (OSError, TypeError, ValueError) as error:
-            print(f"Save failed: {path.name} was not replaced. Existing records were preserved. "
-                  f"Check file permissions and available disk space. Details: {error}")
+            print(
+                f"Save failed: {path.name} was not replaced. Existing records were preserved. "
+                f"Check file permissions and available disk space. Details: {error}"
+            )
             raise
         finally:
             if temporary_path is not None and temporary_path.exists():
@@ -181,7 +241,9 @@ class FinanceSystem:
                     continue
                 rounded_amount = round(amount, 2)
                 if rounded_amount <= 0:
-                    print("Amount must be at least Rs. 0.01 after rounding to two decimal places.")
+                    print(
+                        "Amount must be at least Rs. 0.01 after rounding to two decimal places."
+                    )
                     continue
                 return rounded_amount
             except ValueError:
@@ -199,7 +261,13 @@ class FinanceSystem:
         print("\n========== USER REGISTRATION ==========")
         users = self._read_data(USERS_FILE)
 
-        full_name = self._read_nonempty("Full name: ")
+        while True:
+            full_name = self._read_nonempty("Full name: ").strip()
+            if not all(char.isalpha() or char.isspace() for char in full_name):
+                print("Full name should contain only letters and spaces. Numbers and special symbols are not allowed.")
+            else:
+                break
+        
         while True:
             username = self._read_nonempty("Create username: ").lower()
             if any(u["username"] == username for u in users):
@@ -219,7 +287,11 @@ class FinanceSystem:
         while True:
             phone = self._read_nonempty("10-digit mobile number: ")
             if not self._valid_phone(phone):
-                print("Enter a valid 10-digit Indian mobile number starting with 6, 7, 8 or 9.")
+                print(
+                    "Enter a valid 10-digit Indian mobile number starting with 6, 7, 8 or 9."
+                )
+            elif any(u["phone"] == phone for u in users):
+                print("phone number already exist")
             else:
                 break
 
@@ -243,7 +315,7 @@ class FinanceSystem:
             "email": email,
             "phone": phone,
             "password_hash": self._hash_password(password),
-            "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         }
         users.append(user)
         self._write_data(USERS_FILE, users)
@@ -260,7 +332,10 @@ class FinanceSystem:
 
         user_found = None
         for user in users:
-            if user.get("email", "").lower() == email and user.get("phone", "") == phone:
+            if (
+                user.get("email", "").lower() == email
+                and user.get("phone", "") == phone
+            ):
                 user_found = user
                 break
 
@@ -274,7 +349,9 @@ class FinanceSystem:
                 "Enter new password (8+ chars, upper/lowercase, number, special char): "
             )
             if not self._valid_password(new_password):
-                print("Password must contain at least 8 characters, uppercase, lowercase, a number and a special character.")
+                print(
+                    "Password must contain at least 8 characters, uppercase, lowercase, a number and a special character."
+                )
                 continue
 
             confirm_password = self._read_nonempty("Confirm new password: ")
@@ -295,8 +372,9 @@ class FinanceSystem:
         password_hash = self._hash_password(password)
 
         for user in users:
-            if (user["username"] == login_id or user["email"] == login_id) and \
-                    user["password_hash"] == password_hash:
+            if (user["username"] == login_id or user["email"] == login_id) and user[
+                "password_hash"
+            ] == password_hash:
                 self.current_user = user
                 print(f"\nWelcome, {user['full_name']}!")
                 return True
@@ -318,7 +396,7 @@ class FinanceSystem:
             "category": category,
             "description": description,
             "date": datetime.now().strftime("%Y-%m-%d"),
-            "time": datetime.now().strftime("%H:%M:%S")
+            "time": datetime.now().strftime("%H:%M:%S"),
         }
         all_transactions.append(transaction)
         self._write_data(TRANSACTIONS_FILE, all_transactions)
@@ -331,35 +409,52 @@ class FinanceSystem:
         description = input("Description (optional): ").strip() or source
         self._save_transaction("income", amount, source, description)
 
+    
     def add_expense(self):
         print("\n----------- RECORD EXPENSE -----------")
+
         amount = self._read_amount("Expense amount (Rs.): ")
+
         categories = [
-            "Food", "Transport", "Shopping", "Bills", "Education",
-            "Health", "Entertainment", "Rent", "Travel", "Other"
+            "Food", "Transport", "Shopping", "Bills",
+            "Education", "Health", "Entertainment",
+            "Rent", "Travel", "Other"
         ]
+
         print("Categories:", ", ".join(categories))
+
         category = self._read_nonempty("Enter category: ").title()
+
         if category not in categories:
             print("Unknown category. It will be saved under 'Other'.")
             category = "Other"
+
         description = input("Description (optional): ").strip() or category
 
         month = datetime.now().strftime("%Y-%m")
         budget = self._get_budget(month)
+
         spent = sum(
-            t["amount"] for t in self._user_transactions()
+            t["amount"]
+            for t in self._user_transactions()
             if t["type"] == "expense" and t["date"].startswith(month)
         )
+
         if budget is not None and spent + amount > budget:
-            print(f"Budget warning: this expense exceeds your monthly budget.")
-            print(f"Budget: Rs. {budget:.2f} | Already spent: Rs. {spent:.2f}")
+
+            print("Budget warning: This expense exceeds your monthly budget.")
+            print(f"Budget: Rs. {budget:.2f}")
+            print(f"Already spent: Rs. {spent:.2f}")
             print(f"After this expense: Rs. {spent + amount:.2f}")
+
             choice = input("Save this expense anyway? (y/n): ").strip().lower()
+
             if choice != "y":
                 print("Expense cancelled.")
                 return
+
         self._save_transaction("expense", amount, category, description)
+
 
     def set_monthly_budget(self):
         print("\n----------- SET MONTHLY BUDGET -----------")
@@ -376,38 +471,53 @@ class FinanceSystem:
         budgets = self._read_data(BUDGETS_FILE)
         found = False
         for budget in budgets:
-            if budget["user_id"] == self.current_user["user_id"] and budget["month"] == month:
+            if (
+                budget["user_id"] == self.current_user["user_id"]
+                and budget["month"] == month
+            ):
                 budget["amount"] = amount
                 found = True
                 break
         if not found:
-            budgets.append({
-                "user_id": self.current_user["user_id"],
-                "month": month,
-                "amount": amount
-            })
+            budgets.append(
+                {
+                    "user_id": self.current_user["user_id"],
+                    "month": month,
+                    "amount": amount,
+                }
+            )
         self._write_data(BUDGETS_FILE, budgets)
         print(f"Budget for {month} saved: Rs. {amount:.2f}")
+
 
     def _get_budget(self, month):
         month = self._normalize_month(month)
         budgets = self._read_data(BUDGETS_FILE)
         for budget in budgets:
-            if budget["user_id"] == self.current_user["user_id"] and budget["month"] == month:
+            if (
+                budget["user_id"] == self.current_user["user_id"]
+                and budget["month"] == month
+            ):
                 return budget["amount"]
+
+        
         return None
 
     def transaction_history(self):
         print("\n----------- TRANSACTION HISTORY -----------")
-        transactions = sorted(self._user_transactions(), key=lambda t: (t["date"], t["time"]))
+        transactions = sorted(
+            self._user_transactions(), key=lambda t: (t["date"], t["time"])
+        )
         if not transactions:
             print("No transactions found.")
             return
         print(f"{'ID':<16} {'DATE':<12} {'TYPE':<9} {'CATEGORY':<16} {'AMOUNT':>12}")
         print("-" * 70)
         for t in transactions:
-            print(f"{t['transaction_id']:<16} {t['date']:<12} {t['type']:<9} "
-                  f"{t['category']:<16} Rs.{t['amount']:>9.2f}")
+            print(
+                f"{t['transaction_id']:<16} {t['date']:<12} {t['type']:<9} "
+                f"{t['category']:<16} Rs.{t['amount']:>9.2f}"
+            )
             print(f"  Description: {t['description']}")
         total_income = sum(t["amount"] for t in transactions if t["type"] == "income")
         total_expense = sum(t["amount"] for t in transactions if t["type"] == "expense")
@@ -425,7 +535,9 @@ class FinanceSystem:
         if not totals:
             print("No expenses recorded.")
             return
-        for category, amount in sorted(totals.items(), key=lambda item: item[1], reverse=True):
+        for category, amount in sorted(
+            totals.items(), key=lambda item: item[1], reverse=True
+        ):
             print(f"{category:<18} Rs. {amount:.2f}")
         print(f"\nTotal expenses: Rs. {sum(totals.values()):.2f}")
 
@@ -512,12 +624,18 @@ class FinanceSystem:
                 "6": self.savings_summary,
                 "7": self.highest_expense,
                 "8": self.monthly_summary,
-                "9": self.profile
+                "9": self.profile,
             }
             if choice in actions:
                 try:
                     actions[choice]()
-                except (OSError, DataFileError, KeyError, TypeError, ValueError) as error:
+                except (
+                    OSError,
+                    DataFileError,
+                    KeyError,
+                    TypeError,
+                    ValueError,
+                ) as error:
                     print(f"Could not complete this action: {error}")
             elif choice == "10":
                 print(f"Logged out. Goodbye, {self.current_user['full_name']}!")
@@ -557,7 +675,7 @@ class FinanceSystem:
                 break
             else:
                 print("Invalid choice. Select 1, 2, 3 or 4.")
-
+                
 
 if __name__ == "__main__":
     FinanceSystem().run()
