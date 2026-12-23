@@ -401,19 +401,57 @@ class FinanceSystem:
         all_transactions.append(transaction)
         self._write_data(TRANSACTIONS_FILE, all_transactions)
         print(f"Transaction saved successfully. ID: {transaction['transaction_id']}")
-
+        
     def add_income(self):
         print("\n----------- ADD INCOME -----------")
-        amount = self._read_amount("Income amount (Rs.): ")
-        source = self._read_nonempty("Income source (Salary, Freelance, etc.): ")
+
+        while True:
+            amount = self._read_amount("Income amount (Rs.): ")
+
+            if amount < 500:
+                print("Income amount must be at least Rs. 500.")
+            else:
+                break
+
+        while True:
+            source = self._read_nonempty("Income source (Salary, Freelance, etc.): ")
+
+            if not all(char.isalpha() or char.isspace() for char in source):
+                print("Income source should contain only letters and spaces. Numbers and special symbols are not allowed.")
+            else:
+                break
+
         description = input("Description (optional): ").strip() or source
+
         self._save_transaction("income", amount, source, description)
 
-    
     def add_expense(self):
         print("\n----------- RECORD EXPENSE -----------")
+        
+        while True:
+            amount = self._read_amount("Expense amount (Rs.): ")
 
-        amount = self._read_amount("Expense amount (Rs.): ")
+            transactions = self._user_transactions()
+
+            total_income = sum(
+                t["amount"] for t in transactions
+                if t["type"] == "income"
+            )
+
+            total_expenses = sum(
+                t["amount"] for t in transactions
+                if t["type"] == "expense"
+            )
+
+            available_balance = total_income - total_expenses
+
+            if amount > available_balance:
+                print("Expense amount exceeds your available balance.")
+                print(f"Available Balance: Rs. {available_balance:.2f}")
+                print("Please enter an amount within your available balance.")
+                continue
+
+            break
 
         categories = [
             "Food", "Transport", "Shopping", "Bills",
@@ -439,37 +477,78 @@ class FinanceSystem:
             for t in self._user_transactions()
             if t["type"] == "expense" and t["date"].startswith(month)
         )
-
+        
         if budget is not None and spent + amount > budget:
 
-            print("Budget warning: This expense exceeds your monthly budget.")
-            print(f"Budget: Rs. {budget:.2f}")
-            print(f"Already spent: Rs. {spent:.2f}")
-            print(f"After this expense: Rs. {spent + amount:.2f}")
-
-            choice = input("Save this expense anyway? (y/n): ").strip().lower()
-
-            if choice != "y":
-                print("Expense cancelled.")
-                return
+            print("ERROR: Monthly budget exceeded!")
+            print(f"Monthly Budget: Rs. {budget:.2f}")
+            print(f"Already Spent: Rs. {spent:.2f}")
+            print(f"Expense Amount: Rs. {amount:.2f}")
+            print(f"Total After Expense: Rs. {spent + amount:.2f}")
+            print("Transaction cancelled. Expense was not saved.")
+            return
 
         self._save_transaction("expense", amount, category, description)
 
 
+
+    
     def set_monthly_budget(self):
         print("\n----------- SET MONTHLY BUDGET -----------")
-        month = input("Month (YYYY-MM), press Enter for current month: ").strip()
-        if not month:
-            month = datetime.now().strftime("%Y-%m")
-        try:
-            month = self._normalize_month(month)
-        except ValueError as error:
-            print(f"Invalid month format. {error}")
+
+        current_month = datetime.now().strftime("%Y-%m")
+
+        while True:
+            month = input(
+                "Month (YYYY-MM), press Enter for current month: "
+            ).strip()
+
+            if not month:
+                month = current_month
+
+            try:
+                month = self._normalize_month(month)
+            except ValueError as error:
+                print(f"Invalid month format. {error}")
+                continue
+
+            if month < current_month:
+                print("You cannot set a budget for previous months.")
+                print("Please enter the current month.")
+                continue
+
+            if month > current_month:
+                print("You cannot set a budget for future months.")
+                print("Please enter the current month.")
+                continue
+
+            break
+
+        if month > current_month:
+            print("You cannot set a budget for future months.")
             return
 
-        amount = self._read_amount("Monthly budget (Rs.): ")
+        transactions = self._user_transactions()
+
+        monthly_income = sum(
+            t["amount"] for t in transactions
+            if t["type"] == "income" and t["date"].startswith(month)
+        )
+
+        while True:
+            amount = self._read_amount("Monthly budget (Rs.): ")
+
+            if amount > monthly_income:
+                print("Please set your budget within your monthly income.")
+                print(f"Monthly Income: Rs. {monthly_income:.2f}")
+                print(f"Entered Budget: Rs. {amount:.2f}")
+                print("Please enter a valid budget amount.")
+            else:
+                break
+
         budgets = self._read_data(BUDGETS_FILE)
         found = False
+
         for budget in budgets:
             if (
                 budget["user_id"] == self.current_user["user_id"]
@@ -478,17 +557,16 @@ class FinanceSystem:
                 budget["amount"] = amount
                 found = True
                 break
+
         if not found:
-            budgets.append(
-                {
-                    "user_id": self.current_user["user_id"],
-                    "month": month,
-                    "amount": amount,
-                }
-            )
+            budgets.append({
+                "user_id": self.current_user["user_id"],
+                "month": month,
+                "amount": amount
+            })
+
         self._write_data(BUDGETS_FILE, budgets)
         print(f"Budget for {month} saved: Rs. {amount:.2f}")
-
 
     def _get_budget(self, month):
         month = self._normalize_month(month)
@@ -499,8 +577,6 @@ class FinanceSystem:
                 and budget["month"] == month
             ):
                 return budget["amount"]
-
-        
         return None
 
     def transaction_history(self):
@@ -586,7 +662,7 @@ class FinanceSystem:
         print(f"Expenses: Rs. {expenses:.2f}")
         print(f"Savings:  Rs. {income - expenses:.2f}")
         if budget is not None:
-            print(f"Budget:   Rs. {budget:.2f}")
+            print(f"Monthly Budget:   Rs. {budget:.2f}")
             print(f"Remaining budget: Rs. {budget - expenses:.2f}")
             if expenses > budget:
                 print("Status: Budget exceeded.")
