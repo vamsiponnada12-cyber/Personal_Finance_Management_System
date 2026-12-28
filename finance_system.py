@@ -480,7 +480,7 @@ class FinanceSystem:
         
         if budget is not None and spent + amount > budget:
 
-            print("ERROR: Monthly budget exceeded!")
+            print("Monthly budget exceeded!")
             print(f"Monthly Budget: Rs. {budget:.2f}")
             print(f"Already Spent: Rs. {spent:.2f}")
             print(f"Expense Amount: Rs. {amount:.2f}")
